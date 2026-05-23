@@ -1,0 +1,303 @@
+
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>لعبة عربيات بسيطة - المصمم يوسف</title>
+	<style>
+		body {
+			background: #222;
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			height: 100vh;
+			margin: 0;
+		}
+		#game {
+			background: #444;
+			width: 320px;
+			height: 480px;
+			position: relative;
+			overflow: hidden;
+			border-radius: 12px;
+			box-shadow: 0 0 16px #000a;
+		}
+		#car {
+			width: 40px;
+			height: 70px;
+			position: absolute;
+			left: 140px;
+			bottom: 20px;
+			border-radius: 10px 10px 8px 8px;
+			border: 3px solid #fff;
+			background: linear-gradient(to bottom, #2196f3 60%, #1565c0 100%);
+			box-shadow: 0 2px 8px #0008;
+			overflow: visible;
+		}
+		#car .window {
+			position: absolute;
+			top: 8px;
+			left: 7px;
+			width: 26px;
+			height: 18px;
+			background: #e3f2fd;
+			border-radius: 6px 6px 4px 4px;
+			border: 2px solid #90caf9;
+		}
+		#car .wheel {
+			position: absolute;
+			width: 10px;
+			height: 14px;
+			background: #222;
+			border-radius: 4px;
+			bottom: -7px;
+		}
+		#car .wheel.left { left: 2px; }
+		#car .wheel.right { right: 2px; }
+
+		.obstacle {
+			width: 40px;
+			height: 70px;
+			position: absolute;
+			border-radius: 10px 10px 8px 8px;
+			border: 3px solid #fff;
+			background: linear-gradient(to bottom, #e91e63 60%, #ad1457 100%);
+			box-shadow: 0 2px 8px #0008;
+			overflow: visible;
+		}
+		.obstacle .window {
+			position: absolute;
+			top: 8px;
+			left: 7px;
+			width: 26px;
+			height: 18px;
+			background: #fce4ec;
+			border-radius: 6px 6px 4px 4px;
+			border: 2px solid #f8bbd0;
+		}
+		.obstacle .wheel {
+			position: absolute;
+			width: 10px;
+			height: 14px;
+			background: #222;
+			border-radius: 4px;
+			bottom: -7px;
+		}
+		.obstacle .wheel.left { left: 2px; }
+		.obstacle .wheel.right { right: 2px; }
+		#score {
+			position: absolute;
+			top: 10px;
+			left: 10px;
+			color: #fff;
+			font-size: 20px;
+			z-index: 2;
+		}
+		#msg {
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			color: #fff;
+			font-size: 28px;
+			background: rgba(0,0,0,0.7);
+			padding: 20px 40px;
+			border-radius: 12px;
+			display: none;
+			z-index: 10;
+		}
+	</style>
+</head>
+<body>
+	<div id="game">
+		<div id="score">النقاط: 0</div>
+		<div id="timer" style="position:absolute;top:10px;right:10px;color:#fff;font-size:20px;z-index:2;">الوقت: 0</div>
+		<div id="car">
+			<div class="window"></div>
+			<div class="wheel left"></div>
+			<div class="wheel right"></div>
+		</div>
+		<div id="msg"></div>
+		<button id="startBtn" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:22px;padding:10px 30px;z-index:30;">بدء السباق</button>
+		<div style="position:absolute;bottom:10px;right:10px;color:#fff;font-size:14px;opacity:0.7;z-index:20;">المصمم: يوسف</div>
+	</div>
+	<div style="display: flex; justify-content: center; margin-top: 20px; gap: 10px;">
+		<button id="leftBtn">يسار</button>
+		<button id="rightBtn">يمين</button>
+		<button id="speedBtn">زيادة السرعة</button>
+	</div>
+	<script>
+		const game = document.getElementById('game');
+		const car = document.getElementById('car');
+		const scoreDisplay = document.getElementById('score');
+		const timerDisplay = document.getElementById('timer');
+		const startBtn = document.getElementById('startBtn');
+		const msg = document.getElementById('msg');
+		const leftBtn = document.getElementById('leftBtn');
+		const rightBtn = document.getElementById('rightBtn');
+		const speedBtn = document.getElementById('speedBtn');
+
+		let carX = 140;
+		let score = 0;
+		let gameOver = false;
+		let obstacleSpeed = 6;
+		let raceStarted = false;
+		let timer = 0;
+		let timerInterval = null;
+
+		// تحريك السيارة
+		document.addEventListener('keydown', (e) => {
+			if (!raceStarted || gameOver) return;
+			if (e.key === 'ArrowLeft') carX = Math.max(0, carX - 40);
+			if (e.key === 'ArrowRight') carX = Math.min(320 - 40, carX + 40);
+			car.style.left = carX + 'px';
+		});
+
+	// أزرار التحكم
+	leftBtn.addEventListener('click', () => {
+		if (!raceStarted || gameOver) return;
+		carX = Math.max(0, carX - 40);
+		car.style.left = carX + 'px';
+	});
+	rightBtn.addEventListener('click', () => {
+		if (!raceStarted || gameOver) return;
+		carX = Math.min(320 - 40, carX + 40);
+		car.style.left = carX + 'px';
+	});
+	speedBtn.addEventListener('click', () => {
+		if (!raceStarted || gameOver) return;
+		obstacleSpeed += 2;
+	});
+
+		// إنشاء العقبات
+		function createObstacle() {
+			const obs = document.createElement('div');
+			obs.className = 'obstacle';
+			obs.style.left = [0, 80, 160, 240][Math.floor(Math.random()*4)] + 'px';
+			obs.style.top = '-80px';
+			// نافذة وعجل للعقبة
+			const windowDiv = document.createElement('div');
+			windowDiv.className = 'window';
+			obs.appendChild(windowDiv);
+			const wheelLeft = document.createElement('div');
+			wheelLeft.className = 'wheel left';
+			obs.appendChild(wheelLeft);
+			const wheelRight = document.createElement('div');
+			wheelRight.className = 'wheel right';
+			obs.appendChild(wheelRight);
+			game.appendChild(obs);
+			return obs;
+		}
+
+		let obstacles = [];
+		let obstacleInterval = null;
+
+		// تحديث العقبات
+		// أحداث عشوائية
+		function randomEvent() {
+		   if (!raceStarted || gameOver) return;
+		   const eventType = Math.floor(Math.random()*3);
+		   if (eventType === 0) {
+			   // زيادة سرعة العقبات فجأة
+			   obstacleSpeed += 2;
+			   showTempMsg('زيادة سرعة العقبات!');
+		   } else if (eventType === 1) {
+			   // نقاط إضافية
+			   score += 3;
+			   scoreDisplay.textContent = 'النقاط: ' + score;
+			   showTempMsg('حصلت على نقاط إضافية!');
+		   } else if (eventType === 2) {
+			   // عقبة ضخمة (عقبة بعرض مضاعف)
+			   const obs = createObstacle();
+			   obs.style.width = '80px';
+			   obs.querySelector('.window').style.width = '66px';
+			   showTempMsg('عقبة ضخمة! انتبه');
+		   }
+		}
+
+		function showTempMsg(txt) {
+		   msg.textContent = txt;
+		   msg.style.display = 'block';
+		   setTimeout(() => { if (!gameOver) msg.style.display = 'none'; }, 1200);
+		}
+
+		function updateObstacles() {
+			for (let i = obstacles.length - 1; i >= 0; i--) {
+				const obs = obstacles[i];
+				let top = parseInt(obs.style.top);
+				top += obstacleSpeed;
+				obs.style.top = top + 'px';
+				// تصادم
+				if (
+					top + 70 > 410 &&
+					top < 480 &&
+					Math.abs(parseInt(obs.style.left) - carX) < 40
+				) {
+					endGame();
+				}
+				// اجتياز العقبة
+				if (top > 480) {
+					obstacles.splice(i, 1);
+					obs.remove();
+					score++;
+					scoreDisplay.textContent = 'النقاط: ' + score;
+				}
+			}
+		}
+
+
+		function gameLoop() {
+		   if (!raceStarted || gameOver) return;
+		   updateObstacles();
+		   requestAnimationFrame(gameLoop);
+		}
+
+		function startRace() {
+		   // إعادة تعيين كل شيء
+		   carX = 140;
+		   car.style.left = carX + 'px';
+		   score = 0;
+		   scoreDisplay.textContent = 'النقاط: 0';
+		   timer = 0;
+		   timerDisplay.textContent = 'الوقت: 0';
+		   gameOver = false;
+		   raceStarted = true;
+		   obstacleSpeed = 6;
+		   msg.style.display = 'none';
+		   // إزالة العقبات القديمة
+		   obstacles.forEach(o => o.remove());
+		   obstacles = [];
+		   // بدء المؤقت
+		   if (timerInterval) clearInterval(timerInterval);
+		   timerInterval = setInterval(() => {
+			   if (!raceStarted || gameOver) return;
+			   timer++;
+			   timerDisplay.textContent = 'الوقت: ' + timer;
+			   // كل 5 ثواني حدث عشوائي
+			   if (timer % 5 === 0) randomEvent();
+		   }, 1000);
+		   // بدء العقبات
+		   if (obstacleInterval) clearInterval(obstacleInterval);
+		   obstacleInterval = setInterval(() => {
+			   if (!gameOver && raceStarted) obstacles.push(createObstacle());
+		   }, 1200);
+		   // بدء الحلقة
+		   gameLoop();
+		   startBtn.style.display = 'none';
+		}
+
+		startBtn.addEventListener('click', startRace);
+
+		function endGame() {
+			gameOver = true;
+			raceStarted = false;
+			msg.textContent = 'انتهى السباق!\nالنقاط: ' + score + '\nالوقت: ' + timer + ' ثانية';
+			msg.style.display = 'block';
+			startBtn.style.display = 'block';
+			if (timerInterval) clearInterval(timerInterval);
+			if (obstacleInterval) clearInterval(obstacleInterval);
+		}
+	</script>
+</body>
+</html>
